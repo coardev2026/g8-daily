@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>托盘天平演示</title>
+<style>
+/* 上面是一台会倾斜的托盘天平，下面分三步：调平衡、称质量、读数练习 */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1c2530; --muted: #5d6b7a; --line: #d5dbe3;
+  --metal: #c9ced6; --metal-d: #8d96a3; --pan: #e3e7ed; --wt: #d8c27a; --wt-d: #9c8536; --obj: #6b7684; --liq: #b9d3ef;
+  --accent: #2456a6; --accent-fg: #ffffff; --soft: #e8eef7; --ok: #0b7a4b; --bad: #c0392b;
+  --font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --panel: #1b212a; --fg: #e8edf3; --muted: #9aa7b6; --line: #333d4a;
+  --metal: #59626f; --metal-d: #9aa5b3; --pan: #2a323d; --wt: #b59d4a; --wt-d: #e0c871; --obj: #8d99a8; --liq: #3d5f86;
+  --accent: #7fb0e6; --accent-fg: #10151b; --soft: #232c38; --ok: #4fd18b; --bad: #ff7b6b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --panel: #1b212a; --fg: #e8edf3; --muted: #9aa7b6; --line: #333d4a;
+  --metal: #59626f; --metal-d: #9aa5b3; --pan: #2a323d; --wt: #b59d4a; --wt-d: #e0c871; --obj: #8d99a8; --liq: #3d5f86;
+  --accent: #7fb0e6; --accent-fg: #10151b; --soft: #232c38; --ok: #4fd18b; --bad: #ff7b6b; color-scheme: dark }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px; line-height: 1.65;
+  padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+.wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.wrap > * { min-width: 0; }
+h1 { font-size: 24px; margin: 0; } h2 { font-size: 17px; margin: 0 0 6px; } p { margin: 0; }
+.lead { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.stage svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.tabs, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); } button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+input[type=range] { flex: 1 1 240px; min-width: 0; accent-color: var(--accent); }
+input[type=number] { font: inherit; width: 7em; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
+.msg { padding: 10px 12px; border-radius: 8px; background: var(--soft); font-weight: 600; }
+.msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+.read { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; color: var(--muted); } .read b { color: var(--fg); font-weight: 600; }
+ol.steps { margin: 0; padding-left: 1.4em; } ol.steps li.done { color: var(--ok); } ol.steps li.done::after { content: " ✓"; }
+.hide { display: none !important; }
+.small { font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>托盘天平演示</h1>
+  <p class="lead">天平的横梁会按两边的轻重倾斜，上面分度盘里的指针跟着偏。指针偏哪边，哪边就重。</p>
+
+  <div class="panel stage"><svg id="stage" viewBox="0 36 640 344" role="img" aria-label="托盘天平"></svg></div>
+
+  <div class="tabs" role="tablist">
+    <button id="t-cal" class="on" role="tab">① 调平衡</button>
+    <button id="t-wei" role="tab">② 称质量</button>
+    <button id="t-quiz" role="tab">③ 读数练习</button>
+  </div>
+
+  <div class="panel" id="msg-wrap"><div id="msg" class="msg" aria-live="polite"></div></div>
+
+  <!-- ① 调平衡 -->
+  <div class="panel" id="p-cal">
+    <h2>称之前，先把天平调平</h2>
+    <ol class="steps" id="calsteps">
+      <li id="s1">天平放在水平桌面上（已经放好了）</li>
+      <li id="s2">把游码拨到标尺左端的零刻度线</li>
+      <li id="s3">调平衡螺母，直到指针指在分度盘的中线：<b>指针偏哪边，螺母就往反方向调</b></li>
+    </ol>
+    <div class="row" style="margin-top:10px">
+      <button id="nutL">◀ 平衡螺母向左</button>
+      <button id="nutR">平衡螺母向右 ▶</button>
+      <button id="zero">游码归零</button>
+      <button id="newbal">换一台没调好的天平</button>
+    </div>
+  </div>
+
+  <!-- ② 称质量 -->
+  <div class="panel hide" id="p-wei">
+    <h2>左物右码：把物体放左盘，砝码放右盘</h2>
+    <div class="row" id="objs"></div>
+    <p class="small" style="margin-top:8px">点砝码放到右盘，再点一次拿下来。<b>先加大的，再加小的</b>；最后拨游码。</p>
+    <div class="row" id="wts" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:8px"><label for="rider">游码</label><input type="range" id="rider" min="0" max="25" step="1" value="0"><span id="rv">0 g</span></div>
+    <div class="read" style="margin-top:8px"><span>右盘砝码</span><b id="r-w">0 g</b><span>游码（读左边缘）</span><b id="r-r">0 g</b><span>读数＝砝码＋游码</span><b id="r-t">0 g</b></div>
+  </div>
+
+  <!-- ③ 读数练习 -->
+  <div class="panel hide" id="p-quiz">
+    <h2>天平已经平衡了，左盘物体的质量是多少？</h2>
+    <p class="small">看右盘的砝码，再看游码<b>左边缘</b>对着哪一格（每一小格 0.2 g）。</p>
+    <div class="row" style="margin-top:8px"><input type="number" id="ans" step="0.1" inputmode="decimal" aria-label="你的答案"><span>g</span><button id="check" class="on">对答案</button><button id="next">再来一题</button></div>
+  </div>
+</div>
+
+<script>
+/* 所有质量都用“0.2 g 为 1 份”的整数来算，避免小数误差 */
+const U = 5, $ = id => document.getElementById(id);
+const WT = [50, 20, 20, 10, 5];
+const OBJS = [["鹅卵石", 42], ["小玛瑙石", 58], ["烧杯和剩余盐水", 72], ["烧杯和酱油", 82], ["神秘物体", 0]];
+const S = { mode: "cal", bias: 9, nut: 0, rider: 7, on: WT.map(() => false), obj: null, objName: "", kind: "stone", quiz: null, cal: false, th: 0 };
+const g = u => (Math.round(u * 2) / 10).toString();          // 份数 → “克”的文字
+const wsum = () => WT.reduce((a, w, i) => a + (S.on[i] ? w : 0), 0);
+const D = () => wsum() * U + S.rider + S.bias + S.nut - (S.obj || 0);   // >0 右边重，<0 左边重
+
+function draw() {
+  const th = S.th, rad = th * Math.PI / 180, cx = 320, cy = 200;
+  const rot = (x, y) => [cx + (x - cx) * Math.cos(rad) - (y - cy) * Math.sin(rad), cy + (x - cx) * Math.sin(rad) + (y - cy) * Math.cos(rad)];
+  const css = v => `var(--${v})`;
+  let s = "";
+  /* 底座和立柱 */
+  s += `<polygon points="110,362 530,362 512,336 128,336" fill="${css("metal")}" stroke="${css("fg")}" stroke-width="1.4"/>`;
+  s += `<rect x="312" y="${cy}" width="16" height="136" fill="${css("metal")}" stroke="${css("fg")}" stroke-width="1.2"/>`;
+  /* 分度盘（固定不动） */
+  const R1 = 118, R2 = 136, P = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+  s += `<path d="M${P(-22, R2)} A${R2} ${R2} 0 0 1 ${P(22, R2)} L${P(22, R1)} A${R1} ${R1} 0 0 0 ${P(-22, R1)} Z" fill="${css("panel")}" stroke="${css("fg")}" stroke-width="1.2"/>`;
+  for (let a = -20; a <= 20; a += 4) { const [x1, y1] = P(a, a ? R1 + 6 : R1), [x2, y2] = P(a, R2); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${css("fg")}" stroke-width="${a ? 1 : 2}"/>`; }
+  s += `<text x="${P(-27, R2 - 6)[0]}" y="${P(-27, R2 - 6)[1]}" font-size="13" text-anchor="middle" fill="${css("muted")}">左</text><text x="${P(27, R2 - 6)[0]}" y="${P(27, R2 - 6)[1]}" font-size="13" text-anchor="middle" fill="${css("muted")}">右</text>`;
+  /* 横梁、标尺、游码、平衡螺母、指针：一起转 */
+  let b = `<rect x="120" y="${cy - 10}" width="400" height="20" rx="3" fill="${css("panel")}" stroke="${css("fg")}" stroke-width="1.4"/>`;
+  const X = v => 200 + v * 48;           // 标尺 0～5 g
+  for (let k = 0; k <= 25; k++) b += `<line x1="${X(k / 5)}" y1="${cy - 10}" x2="${X(k / 5)}" y2="${cy - 10 + (k % 5 ? 6 : 10)}" stroke="${css("fg")}" stroke-width="${k % 5 ? 0.8 : 1.2}"/>`;
+  for (let v = 0; v <= 5; v++) b += `<text x="${X(v)}" y="${cy + 8}" font-size="10" text-anchor="middle" fill="${css("fg")}">${v}</text>`;
+  b += `<text x="${X(5) + 14}" y="${cy + 8}" font-size="10" fill="${css("fg")}">g</text>`;
+  b += `<rect x="${X(S.rider / U)}" y="${cy - 14}" width="12" height="28" fill="${css("metal-d")}" fill-opacity=".75" stroke="${css("fg")}" stroke-width="1.2"/>`;
+  b += `<line x1="${X(S.rider / U)}" y1="${cy - 18}" x2="${X(S.rider / U)}" y2="${cy + 18}" stroke="${css("accent")}" stroke-width="1.6"/>`;
+  const nx = Math.max(-10, Math.min(10, S.nut * 1.5));   // 平衡螺母在螺杆上的位置（示意，往左拧就往左挪）
+  b += `<line x1="84" y1="${cy}" x2="120" y2="${cy}" stroke="${css("fg")}" stroke-width="2"/><line x1="520" y1="${cy}" x2="562" y2="${cy}" stroke="${css("fg")}" stroke-width="2"/>`;
+  b += `<rect x="${96 + nx}" y="${cy - 8}" width="12" height="16" fill="${css("metal-d")}" stroke="${css("fg")}"/><rect x="${536 + nx}" y="${cy - 8}" width="12" height="16" fill="${css("metal-d")}" stroke="${css("fg")}"/>`;
+  b += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R1 - 10}" stroke="${css("bad")}" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="5" fill="${css("fg")}"/>`;
+  s += `<g transform="rotate(${th.toFixed(2)} ${cx} ${cy})">${b}</g>`;
+  /* 托盘：立在横梁两端，始终水平 */
+  [[160, "L"], [480, "R"]].forEach(([x0, side]) => {
+    const [ex, ey] = rot(x0, cy - 10), py = ey - 34;
+    s += `<line x1="${ex}" y1="${ey}" x2="${ex}" y2="${py}" stroke="${css("fg")}" stroke-width="3"/>`;
+    s += `<ellipse cx="${ex}" cy="${py}" rx="72" ry="8" fill="${css("pan")}" stroke="${css("fg")}" stroke-width="1.4"/>`;
+    if (side === "L") s += objSvg(ex, py - 6);
+    else { let x = ex - 62; WT.forEach((w, i) => { if (S.on[i]) { const h = 14 + w * 0.32, ww = 12 + w * 0.3; s += `<rect x="${x}" y="${py - 6 - h}" width="${ww}" height="${h}" rx="3" fill="${css("wt")}" stroke="${css("wt-d")}" stroke-width="1.2"/><rect x="${x + ww / 2 - 4}" y="${py - 12 - h}" width="8" height="6" fill="${css("wt")}" stroke="${css("wt-d")}"/><text x="${x + ww / 2}" y="${py - 9 - h / 2 + 4}" font-size="10" text-anchor="middle" fill="${css("fg")}">${w}g</text>`; x += ww + 4; } }); }
+  });
+  s += `<text x="20" y="372" font-size="12" fill="${css("muted")}">示意图，不按比例</text>`;
+  $("stage").innerHTML = s;
+}
+function objSvg(x, y) {
+  if (S.obj === null) return "";
+  if (S.kind === "cup") return `<rect x="${x - 26}" y="${y - 58}" width="52" height="58" fill="none" stroke="var(--fg)" stroke-width="1.4"/><rect x="${x - 25}" y="${y - 30}" width="50" height="29" fill="var(--liq)"/>` +
+    `<text x="${x}" y="${y - 66}" font-size="12" text-anchor="middle" fill="var(--fg)">${S.objName}</text>`;
+  if (S.kind === "box") return `<rect x="${x - 24}" y="${y - 40}" width="48" height="40" rx="4" fill="var(--obj)" stroke="var(--fg)"/><text x="${x}" y="${y - 14}" font-size="18" text-anchor="middle" fill="var(--panel)">?</text>`;
+  return `<ellipse cx="${x}" cy="${y - 14}" rx="30" ry="15" fill="var(--obj)" stroke="var(--fg)"/><text x="${x}" y="${y - 36}" font-size="12" text-anchor="middle" fill="var(--fg)">${S.objName}</text>`;
+}
+/* 横梁慢慢转到目标角度 */
+let anim = 0;
+function settle() {
+  const d = D(), target = d === 0 ? 0 : Math.sign(d) * (3 + 5 * Math.tanh(Math.abs(d) / 20));
+  cancelAnimationFrame(anim);
+  const step = () => { S.th += (target - S.th) * 0.18; if (Math.abs(target - S.th) < 0.01) S.th = target; draw(); if (S.th !== target) anim = requestAnimationFrame(step); };
+  step();
+}
+function say(t, cls) { const m = $("msg"); m.textContent = t; m.className = "msg" + (cls ? " " + cls : ""); }
+function update() {
+  const d = D();
+  if (S.mode === "cal") {
+    $("s2").classList.toggle("done", S.rider === 0); $("s3").classList.toggle("done", S.rider === 0 && d === 0); $("s1").classList.add("done");
+    if (S.rider !== 0) say("第一步：先把游码拨到标尺左端的零刻度线（点“游码归零”）。");
+    else if (d > 0) say("指针偏右 → 右边重 → 平衡螺母向左调。");
+    else if (d < 0) say("指针偏左 → 左边重 → 平衡螺母向右调。");
+    else { S.cal = true; say("✅ 调好了：指针指在分度盘的中线。去“② 称质量”吧。", "ok"); }
+  } else if (S.mode === "wei") {
+    const w = wsum(), r = S.rider;
+    $("r-w").textContent = w + " g"; $("r-r").textContent = g(r) + " g"; $("r-t").textContent = g(w * U + r) + " g"; $("rv").textContent = g(r) + " g";
+    if (S.obj === null) say("先选一个物体，放到左盘（左物右码）。");
+    else if (d < 0) say("指针偏左：左盘重，右边不够 → 再加砝码（从大到小），差得不多就把游码往右拨。");
+    else if (d > 0) say("指针偏右：右边多了 → 拿下刚加的砝码换小一点的，或者把游码往左拨。");
+    else if (S.bias + S.nut !== 0) say(`指针指中线了，读数是 ${g(w * U + r)} g。可是这台天平称之前没调平，读数不准（真实是 ${g(S.obj)} g）！先回到①调平衡。`, "bad");
+    else say(`✅ 平衡了！物体的质量＝砝码 ${w} g＋游码 ${g(r)} g＝${g(w * U + r)} g`, "ok");
+  }
+  settle();
+}
+/* ① 调平衡 */
+function newBalance() { do { S.bias = Math.round(Math.random() * 16 - 8); } while (!S.bias); S.nut = 0; S.rider = Math.random() < 0.5 ? 0 : 1 + Math.floor(Math.random() * 10); S.cal = false; $("rider").value = S.rider; }
+$("nutL").onclick = () => { if (S.mode === "wei" && S.obj !== null) return say("称量时不能再动平衡螺母！只能加减砝码、拨游码。", "bad"); S.nut -= 1; update(); };
+$("nutR").onclick = () => { if (S.mode === "wei" && S.obj !== null) return say("称量时不能再动平衡螺母！只能加减砝码、拨游码。", "bad"); S.nut += 1; update(); };
+$("zero").onclick = () => { S.rider = 0; $("rider").value = 0; update(); };
+$("newbal").onclick = () => { newBalance(); update(); };
+/* ② 称质量 */
+OBJS.forEach(([name, m], i) => { const b = document.createElement("button"); b.textContent = name + (m ? "" : "（随机）"); b.onclick = () => {
+  [...$("objs").children].forEach(x => x.classList.toggle("on", x === b));
+  S.objName = name; S.kind = name.includes("烧杯") ? "cup" : name === "神秘物体" ? "box" : "stone";
+  S.obj = m ? m * U : (10 + Math.floor(Math.random() * 90)) * U + Math.floor(Math.random() * 5);
+  S.on = WT.map(() => false); S.rider = 0; $("rider").value = 0; renderWts(); update(); }; $("objs").appendChild(b); });
+function renderWts() { $("wts").innerHTML = ""; WT.forEach((w, i) => { const b = document.createElement("button"); b.textContent = w + " g"; b.classList.toggle("on", S.on[i]);
+  b.setAttribute("aria-pressed", S.on[i]); b.onclick = () => { if (S.mode !== "wei") return; S.on[i] = !S.on[i]; renderWts(); update(); }; $("wts").appendChild(b); }); }
+$("rider").oninput = e => { if (S.mode === "quiz") return; S.rider = +e.target.value; update(); };
+/* ③ 读数练习 */
+function newQuiz() {
+  S.bias = 0; S.nut = 0; S.on = WT.map(() => Math.random() < 0.5); if (!S.on.some(Boolean)) S.on[0] = true;
+  S.rider = Math.floor(Math.random() * 26); S.obj = wsum() * U + S.rider; S.kind = "box"; S.objName = ""; $("rider").value = S.rider;
+  $("ans").value = ""; say("右盘砝码和游码都在上面的天平上。把读数填在下面。"); settle();
+}
+$("check").onclick = () => {
+  const v = parseFloat($("ans").value), t = S.obj / U;
+  if (isNaN(v)) return say("先填一个数。", "bad");
+  if (Math.abs(v - t) < 1e-6) say(`✅ 对了！${wsum()} g＋${g(S.rider)} g＝${g(S.obj)} g`, "ok");
+  else say(`不对。砝码一共 ${wsum()} g，游码左边缘对着 ${g(S.rider)} g（每一小格 0.2 g），合起来 ${g(S.obj)} g。`, "bad");
+};
+$("next").onclick = newQuiz;
+/* 切换三步 */
+function mode(m) {
+  S.mode = m; ["cal", "wei", "quiz"].forEach(k => { $("t-" + k).classList.toggle("on", k === m); $("p-" + k).classList.toggle("hide", k !== m); });
+  if (m === "cal") { S.obj = null; S.on = WT.map(() => false); [...$("objs").children].forEach(x => x.classList.remove("on")); renderWts(); update(); }
+  if (m === "wei") { S.obj = null; S.on = WT.map(() => false); S.rider = 0; $("rider").value = 0; [...$("objs").children].forEach(x => x.classList.remove("on")); renderWts(); update(); }
+  if (m === "quiz") { S.savedBias = [S.bias, S.nut]; newQuiz(); }
+}
+$("t-cal").onclick = () => { if (S.savedBias) { [S.bias, S.nut] = S.savedBias; S.savedBias = null; } mode("cal"); };
+$("t-wei").onclick = () => { if (S.savedBias) { [S.bias, S.nut] = S.savedBias; S.savedBias = null; } mode("wei"); };
+$("t-quiz").onclick = () => mode("quiz");
+renderWts(); mode("cal");
+</script>
+</body>
+</html>
