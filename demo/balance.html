@@ -21,13 +21,20 @@
   --metal: #59626f; --metal-d: #9aa5b3; --pan: #2a323d; --wt: #b59d4a; --wt-d: #e0c871; --obj: #8d99a8; --liq: #3d5f86;
   --accent: #7fb0e6; --accent-fg: #10151b; --soft: #232c38; --ok: #4fd18b; --bad: #ff7b6b; color-scheme: dark }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px; line-height: 1.65;
-  padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
-.wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .wrap > * { min-width: 0; }
 h1 { font-size: 24px; margin: 0; } h2 { font-size: 17px; margin: 0 0 6px; } p { margin: 0; }
 .lead { color: var(--muted); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
-.stage svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.stick { position: sticky; top: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 8px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .10); display: flex; flex-direction: column; gap: 6px; }
+.stick svg { display: block; width: 100%; height: auto; max-height: 46vh; touch-action: manipulation; }
+.stick .msg { font-size: 15px; padding: 7px 10px; }
+.side { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.side .panel { padding: 12px; }
+@media (min-width: 860px) { .grid { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; align-items: start; } .stick { top: 10px; } .side { margin-top: 0; } }
 .tabs, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 button:hover { border-color: var(--accent); } button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -45,19 +52,19 @@ ol.steps { margin: 0; padding-left: 1.4em; } ol.steps li.done { color: var(--ok)
 </head>
 <body>
 <div class="wrap">
-  <h1>托盘天平演示</h1>
-  <p class="lead">天平的横梁会按两边的轻重倾斜，上面分度盘里的指针跟着偏。指针偏哪边，哪边就重。</p>
-
-  <div class="panel stage"><svg id="stage" viewBox="0 36 640 344" role="img" aria-label="托盘天平"></svg></div>
-
-  <div class="tabs" role="tablist">
-    <button id="t-cal" class="on" role="tab">① 调平衡</button>
-    <button id="t-wei" role="tab">② 称质量</button>
-    <button id="t-quiz" role="tab">③ 读数练习</button>
+  <div class="top"><h1>托盘天平演示</h1>
+    <div class="tabs" role="tablist">
+      <button id="t-cal" class="on" role="tab">① 调平衡</button>
+      <button id="t-wei" role="tab">② 称质量</button>
+      <button id="t-quiz" role="tab">③ 读数练习</button>
+    </div></div>
+  <div class="grid">
+  <!-- 天平图和提示一直钉在屏幕上方，下面的按钮怎么滚都看得见图 -->
+  <div class="stick">
+    <svg id="stage" viewBox="0 36 640 344" role="img" aria-label="托盘天平"></svg>
+    <div id="msg" class="msg" aria-live="polite"></div>
   </div>
-
-  <div class="panel" id="msg-wrap"><div id="msg" class="msg" aria-live="polite"></div></div>
-
+  <div class="side">
   <!-- ① 调平衡 -->
   <div class="panel" id="p-cal">
     <h2>称之前，先把天平调平</h2>
@@ -89,6 +96,8 @@ ol.steps { margin: 0; padding-left: 1.4em; } ol.steps li.done { color: var(--ok)
     <h2>天平已经平衡了，左盘物体的质量是多少？</h2>
     <p class="small">看右盘的砝码，再看游码<b>左边缘</b>对着哪一格（每一小格 0.2 g）。</p>
     <div class="row" style="margin-top:8px"><input type="number" id="ans" step="0.1" inputmode="decimal" aria-label="你的答案"><span>g</span><button id="check" class="on">对答案</button><button id="next">再来一题</button></div>
+  </div>
+  </div>
   </div>
 </div>
 
